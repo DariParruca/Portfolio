@@ -1,17 +1,17 @@
 {
   "format": 1,
   "restore": {
-    "c:\\Users\\Dari Parruca\\Desktop\\Job Apply\\DariWEB\\backend\\DariPortfolio.API\\DariPortfolio.API.csproj": {}
+    "C:\\Users\\Dari Parruca\\Desktop\\Job Apply\\DariWEB\\backend\\DariPortfolio.API\\DariPortfolio.API.csproj": {}
   },
   "projects": {
-    "c:\\Users\\Dari Parruca\\Desktop\\Job Apply\\DariWEB\\backend\\DariPortfolio.API\\DariPortfolio.API.csproj": {
+    "C:\\Users\\Dari Parruca\\Desktop\\Job Apply\\DariWEB\\backend\\DariPortfolio.API\\DariPortfolio.API.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "c:\\Users\\Dari Parruca\\Desktop\\Job Apply\\DariWEB\\backend\\DariPortfolio.API\\DariPortfolio.API.csproj",
+        "projectUniqueName": "C:\\Users\\Dari Parruca\\Desktop\\Job Apply\\DariWEB\\backend\\DariPortfolio.API\\DariPortfolio.API.csproj",
         "projectName": "DariPortfolio.API",
-        "projectPath": "c:\\Users\\Dari Parruca\\Desktop\\Job Apply\\DariWEB\\backend\\DariPortfolio.API\\DariPortfolio.API.csproj",
+        "projectPath": "C:\\Users\\Dari Parruca\\Desktop\\Job Apply\\DariWEB\\backend\\DariPortfolio.API\\DariPortfolio.API.csproj",
         "packagesPath": "C:\\Users\\Dari Parruca\\.nuget\\packages\\",
-        "outputPath": "c:\\Users\\Dari Parruca\\Desktop\\Job Apply\\DariWEB\\backend\\DariPortfolio.API\\obj\\",
+        "outputPath": "C:\\Users\\Dari Parruca\\Desktop\\Job Apply\\DariWEB\\backend\\DariPortfolio.API\\obj\\",
         "projectStyle": "PackageReference",
         "fallbackFolders": [
           "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
@@ -90,7 +90,7 @@
               "privateAssets": "all"
             }
           },
-          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\9.0.317/PortableRuntimeIdentifierGraph.json"
+          "runtimeIdentifierGraphPath": "C:\\Program Files\\dotnet\\sdk\\9.0.318/PortableRuntimeIdentifierGraph.json"
         }
       }
     }
