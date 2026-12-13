@@ -1,16 +1,27 @@
-import { c as createMiddleware } from "./server-CwsnvKuF.js";
-import { r as renderErrorPage } from "../server.js";
-import "node:async_hooks";
-import "h3-v2";
-import "@tanstack/router-core";
-import "seroval";
-import "@tanstack/history";
-import "@tanstack/router-core/ssr/client";
-import "@tanstack/router-core/ssr/server";
-import "react";
-import "@tanstack/react-router";
-import "react/jsx-runtime";
-import "@tanstack/react-router/ssr/server";
+import { c as createMiddleware } from "./server-CG2mht9k.mjs";
+import { r as renderErrorPage, D as DOCUMENT_CSP_HEADER, a as buildStaticErrorCsp } from "./index.mjs";
+
+import "../_libs/react.mjs";
+
+import "../_libs/h3-v2.mjs";
+import "../_libs/unenv.mjs";
+
+
+import "../_libs/rou3.mjs";
+import "../_libs/srvx.mjs";
+
+
+
+
+
+import "../_libs/tanstack__router-core.mjs";
+import "../_libs/tanstack__history.mjs";
+import "../_libs/seroval.mjs";
+import "../_libs/cookie-es.mjs";
+import "../_libs/seroval-plugins.mjs";
+import "../_libs/tanstack__react-router.mjs";
+import "../_libs/react-dom.mjs";
+import "../_libs/isbot.mjs";
 function dedupeSerializationAdapters(deduped, serializationAdapters) {
   for (let i = 0, len = serializationAdapters.length; i < len; i++) {
     const current = serializationAdapters[i];
@@ -44,7 +55,11 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
     console.error(error);
     return new Response(renderErrorPage(), {
       status: 500,
-      headers: { "content-type": "text/html; charset=utf-8" }
+      headers: {
+        "content-type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        [DOCUMENT_CSP_HEADER]: buildStaticErrorCsp()
+      }
     });
   }
 });

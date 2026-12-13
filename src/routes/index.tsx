@@ -1,14 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Mail, Phone, MapPin, Linkedin, FileText, Download, ArrowUp, FileSearch, Flame, Moon, Settings2, Volume2, VolumeX, Languages, Lock, Star, ScrollText, X, WifiOff, ChevronDown } from "lucide-react";
+import { Mail, MapPin, Linkedin, FileText, Download, ArrowUp, FileSearch, Flame, Moon, Settings2, Volume2, VolumeX, Languages, Lock, Star, ScrollText, X, WifiOff, ChevronDown } from "lucide-react";
 import { AnimatePresence, motion, useScroll, useTransform, useSpring, useMotionTemplate, useMotionValueEvent } from "framer-motion";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import CelestialGateSVG from "@/components/CelestialGateSVG";
+import Turnstile, { type TurnstileHandle } from "@/components/Turnstile";
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogDescription,
 } from "@/components/ui/dialog";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Slider } from "@/components/ui/slider";
-import { submitFeedback, getFeedbackAdmin, trackCvDownload, getCvDownloadCount } from "@/lib/feedback.functions";
+import { ApiError, submitFeedback, getFeedbackAdmin, trackCvDownload, getCvDownloadCount, type FeedbackRow, type NotificationStatus } from "@/lib/feedback.functions";
 
 export const Route = createFileRoute("/")({ component: Index });
 
@@ -2438,13 +2439,11 @@ function CVDialog({ open, onOpenChange, onDownload }: { open: boolean; onOpenCha
 
 /* ───────── Feedback section (public submit + owner-only view) ───────── */
 
-type FeedbackRow = { id: string; name: string; email: string | null; rating: number; message: string; createdAt: string };
-
-function StarPicker({ value, onChange }: { value: number; onChange: (n: number) => void }) {
+function StarPicker({ value, onChange, label, disabled }: { value: number; onChange: (n: number) => void; label: string; disabled?: boolean }) {
   return (
-    <div className="flex items-center gap-1">
+    <div className="flex items-center gap-1" role="group" aria-label={label}>
       {[1, 2, 3, 4, 5].map((n) => (
-        <button type="button" key={n} onClick={() => onChange(n)} aria-label={`Rate ${n}`}
+        <button type="button" key={n} onClick={() => onChange(n)} aria-label={`${label}: ${n} / 5`} aria-pressed={n === value} disabled={disabled}
           className="p-0.5">
           <Star size={20} className={n <= value ? "text-gold fill-gold" : "text-gold/30"} />
         </button>
@@ -2507,6 +2506,12 @@ function FeedbackSection({ t, onSealed }: { t: T; onSealed?: () => void }) {
   const [message, setMessage] = useState("");
   const [company, setCompany] = useState(""); // honeypot
   const mountedAt = useRef<number>(Date.now());
+  const submissionId = useRef<string | null>(null);
+  const submissionInFlight = useRef(false);
+  const turnstile = useRef<TurnstileHandle>(null);
+  const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
+  const adminInFlight = useRef(false);
+  const successTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -2519,17 +2524,39 @@ function FeedbackSection({ t, onSealed }: { t: T; onSealed?: () => void }) {
   const [adminError, setAdminError] = useState<string | null>(null);
   const [rows, setRows] = useState<FeedbackRow[] | null>(null);
   const [adminCvCount, setAdminCvCount] = useState<number | null>(null);
+  const [notificationsConfigured, setNotificationsConfigured] = useState<boolean | null>(null);
+  const [notificationCounts, setNotificationCounts] = useState<Record<NotificationStatus, number> | null>(null);
+
+  useEffect(() => () => {
+    if (successTimeout.current !== null) clearTimeout(successTimeout.current);
+  }, []);
+
+  useEffect(() => {
+    // Cloudflare Access returns here after a normal browser sign-in navigation.
+    // Opening the panel never submits or restores the private key.
+    if (new URLSearchParams(window.location.search).get("owner") === "1") setAdminOpen(true);
+  }, []);
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (submissionInFlight.current) return;
     setError(null);
+    setDone(false);
     if (!name.trim() || !message.trim()) {
       setError("Name and message are required.");
       return;
     }
+    if (!turnstileToken) {
+      setError("Please complete the security verification before sending your message.");
+      return;
+    }
+    submissionInFlight.current = true;
     setSubmitting(true);
     try {
+      submissionId.current ??= crypto.randomUUID();
       await submit({ data: {
+        submissionId: submissionId.current,
+        turnstileToken,
         name: name.trim(),
         email: email.trim(),
         rating,
@@ -2540,28 +2567,60 @@ function FeedbackSection({ t, onSealed }: { t: T; onSealed?: () => void }) {
       setDone(true);
       setRavenActive(true);
       setName(""); setEmail(""); setMessage(""); setRating(5);
+      submissionId.current = null;
+      mountedAt.current = Date.now();
       onSealed?.();
-      setTimeout(() => setDone(false), 5000);
-    } catch (err: any) {
-      setError(err?.message ?? "Something went wrong.");
+      if (successTimeout.current !== null) clearTimeout(successTimeout.current);
+      successTimeout.current = setTimeout(() => setDone(false), 5000);
+    } catch (err: unknown) {
+      setError(err instanceof ApiError ? err.message : "Could not send your message. Please try again.");
     } finally {
+      // Tokens are single-use. A new challenge is required after success or any failed attempt.
+      setTurnstileToken(null);
+      turnstile.current?.reset();
+      submissionInFlight.current = false;
       setSubmitting(false);
+    }
+  };
+
+  const loadAdmin = async () => {
+    if (adminInFlight.current) return;
+    adminInFlight.current = true;
+    setAdminError(null);
+    setAdminLoading(true);
+    try {
+      const res = await getAdmin({ data: { key: adminKey } });
+      setRows(res.feedback);
+      setAdminCvCount(res.cvDownloads);
+      setNotificationsConfigured(res.notificationsConfigured);
+      setNotificationCounts(res.notificationCounts);
+    } catch (err: unknown) {
+      const accessRequired = err instanceof ApiError && err.code === "ACCESS_SIGN_IN_REQUIRED";
+      const wrongKey = err instanceof ApiError && err.code === "OWNER_KEY_INVALID";
+      const networkFailure = err instanceof ApiError && err.status === 0 && err.code === "NETWORK";
+      if (accessRequired || wrongKey || networkFailure) {
+        setRows(null);
+        setAdminKey("");
+        setAdminCvCount(null);
+        setNotificationsConfigured(null);
+        setNotificationCounts(null);
+      }
+      setAdminError(wrongKey
+        ? "Wrong private key. Please enter it again."
+        : accessRequired
+          ? "Please use the Cloudflare Access sign-in link, then enter your private key when you return."
+          : networkFailure
+            ? "Could not connect to Owner access. Check your connection, or use the Cloudflare Access sign-in link and try again."
+            : err instanceof ApiError ? err.message : "Could not load your feedback. Please try again.");
+    } finally {
+      adminInFlight.current = false;
+      setAdminLoading(false);
     }
   };
 
   const onUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    setAdminError(null);
-    setAdminLoading(true);
-    try {
-      const res = await getAdmin({ data: { key: adminKey } });
-      setRows(res.feedback as FeedbackRow[]);
-      setAdminCvCount((res as any).cvDownloads ?? null);
-    } catch (err: any) {
-      setAdminError("Wrong key.");
-    } finally {
-      setAdminLoading(false);
-    }
+    await loadAdmin();
   };
 
   return (
@@ -2571,28 +2630,34 @@ function FeedbackSection({ t, onSealed }: { t: T; onSealed?: () => void }) {
       <div className="rounded-xl border border-gold/30 bg-navy/38 backdrop-blur-md p-6 md:p-8">
         <p className="text-center text-ink-soft max-w-xl mx-auto text-sm">{t.feedbackIntro}</p>
 
-        <form onSubmit={onSubmit} className="mt-6 grid sm:grid-cols-2 gap-3">
+        <form onSubmit={onSubmit} aria-busy={submitting} className="mt-6 grid sm:grid-cols-2 gap-3">
           {/* Honeypot — hidden from humans, irresistible to bots */}
           <input type="text" tabIndex={-1} autoComplete="off" value={company}
             onChange={(e) => setCompany(e.target.value)} aria-hidden="true"
             className="hidden" name="company" />
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80}
-            placeholder={t.yourName} required
+          <label className="sr-only" htmlFor="feedback-name">{t.yourName}</label>
+          <input id="feedback-name" name="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} maxLength={80}
+            placeholder={t.yourName} required disabled={submitting} aria-describedby={error ? "feedback-form-error" : undefined}
             className="rounded border border-gold/30 bg-navy-deep/60 px-3 py-2 text-sm text-ink placeholder:text-ink-soft/50 focus:border-gold outline-none" />
-          <input value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} type="email"
-            placeholder={t.yourEmail}
+          <label className="sr-only" htmlFor="feedback-email">{t.yourEmail}</label>
+          <input id="feedback-email" name="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} type="email"
+            placeholder={t.yourEmail} disabled={submitting} aria-describedby={error ? "feedback-form-error" : undefined}
             className="rounded border border-gold/30 bg-navy-deep/60 px-3 py-2 text-sm text-ink placeholder:text-ink-soft/50 focus:border-gold outline-none" />
           <div className="sm:col-span-2 flex items-center gap-3">
             <span className="text-[11px] uppercase tracking-wider text-ink-soft">{t.yourRating}</span>
-            <StarPicker value={rating} onChange={setRating} />
+            <StarPicker value={rating} onChange={setRating} label={t.yourRating} disabled={submitting} />
           </div>
-          <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} rows={4}
-            placeholder={t.yourMessage} required
+          <label className="sr-only" htmlFor="feedback-message">{t.yourMessage}</label>
+          <textarea id="feedback-message" name="message" value={message} onChange={(e) => setMessage(e.target.value)} maxLength={2000} rows={4}
+            placeholder={t.yourMessage} required disabled={submitting} aria-describedby={error ? "feedback-form-error" : undefined}
             className="sm:col-span-2 rounded border border-gold/30 bg-navy-deep/60 px-3 py-2 text-sm text-ink placeholder:text-ink-soft/50 focus:border-gold outline-none resize-y" />
-          {error && <p className="sm:col-span-2 text-xs text-red-400">{error}</p>}
-          {done && <p className="sm:col-span-2 text-xs text-gold-soft">{t.thanks}</p>}
+          <div className="sm:col-span-2">
+            <Turnstile ref={turnstile} onToken={setTurnstileToken} disabled={submitting} />
+          </div>
+          {error && <p id="feedback-form-error" role="alert" className="sm:col-span-2 text-xs text-red-400">{error}</p>}
+          {done && <p role="status" aria-live="polite" className="sm:col-span-2 text-xs text-gold-soft">{t.thanks}</p>}
           <div className="sm:col-span-2 flex justify-end">
-            <button type="submit" disabled={submitting}
+            <button type="submit" disabled={submitting || !turnstileToken} aria-describedby="feedback-verification-status"
               className="relative inline-flex items-center gap-2.5 border border-gold/65 bg-navy-deep text-gold px-5 py-2.5 text-xs font-semibold uppercase tracking-[0.18em] hover:bg-gold/12 hover:border-gold transition-all duration-200 disabled:opacity-50">
               <RuneSigil />
               {submitting ? t.sending : t.submit}
@@ -2618,10 +2683,16 @@ function FeedbackSection({ t, onSealed }: { t: T; onSealed?: () => void }) {
               exit={{ opacity: 0, height: 0 }}
               className="overflow-hidden">
               <div className="mt-4 border border-gold/30 rounded-lg p-4 bg-navy-deep/60">
+                <div className="mb-3 border-b border-gold/20 pb-3">
+                  <a href="/api/feedback/admin" className="inline-flex items-center gap-1.5 text-xs text-gold-soft hover:text-gold">
+                    Sign in with Cloudflare Access <span aria-hidden="true">↗</span>
+                  </a>
+                  <p className="mt-1 text-[11px] text-ink-soft/70">Sign in with your owner account, then enter your private key here.</p>
+                </div>
                 {!rows && (
                   <form onSubmit={onUnlock} className="flex gap-2">
                     <input type="password" value={adminKey} onChange={(e) => setAdminKey(e.target.value)}
-                      placeholder={t.adminPrompt} autoFocus
+                      placeholder={t.adminPrompt} aria-label={t.adminPrompt} autoComplete="off" required disabled={adminLoading} autoFocus
                       className="flex-1 rounded border border-gold/30 bg-navy-deep/60 px-3 py-2 text-sm text-ink placeholder:text-ink-soft/50 focus:border-gold outline-none" />
                     <button type="submit" disabled={adminLoading}
                       className="inline-flex items-center gap-1.5 bg-gold text-navy-deep px-3 py-2 text-xs font-semibold uppercase tracking-wider hover:bg-gold-soft rounded disabled:opacity-60">
@@ -2629,11 +2700,15 @@ function FeedbackSection({ t, onSealed }: { t: T; onSealed?: () => void }) {
                     </button>
                   </form>
                 )}
-                {adminError && <p className="mt-2 text-xs text-red-400">{adminError}</p>}
+                {adminError && <p role="alert" className="mt-2 text-xs text-red-400">{adminError}</p>}
                 {rows && (
                   <div>
                     <div className="flex items-center justify-between mb-3 gap-3 flex-wrap">
                       <p className="text-xs text-ink-soft/70">{rows.length} {t.adminEntries}</p>
+                      <button type="button" onClick={() => void loadAdmin()} disabled={adminLoading}
+                        className="text-[11px] text-gold-soft hover:text-gold disabled:opacity-50">
+                        {adminLoading ? "Refreshing…" : "Refresh"}
+                      </button>
                       {adminCvCount !== null && (
                         <p className="text-xs text-gold-soft">
                           <Download size={11} className="inline mr-1" />
@@ -2641,6 +2716,18 @@ function FeedbackSection({ t, onSealed }: { t: T; onSealed?: () => void }) {
                         </p>
                       )}
                     </div>
+                    {notificationsConfigured !== null && (
+                      <div className="mb-3 rounded border border-gold/20 bg-navy/34 p-3" role="status">
+                        <p className="text-xs text-ink-soft">
+                          {notificationsConfigured
+                            ? "Email alerts are configured. Delivery status is shown below."
+                            : "Email alerts need setup. Reviews are saved; alerts remain queued until email is configured."}
+                        </p>
+                        {notificationCounts && <p className="mt-1 text-[11px] text-gold-soft">
+                          Pending: {notificationCounts.pending} · Sent: {notificationCounts.sent} · Failed: {notificationCounts.failed}
+                        </p>}
+                      </div>
+                    )}
                     <ul className="space-y-3 max-h-[420px] overflow-y-auto pr-2">
                       {rows.map((r) => (
                         <li key={r.id} className="rounded border border-gold/20 bg-navy/34 p-3">
@@ -2655,6 +2742,9 @@ function FeedbackSection({ t, onSealed }: { t: T; onSealed?: () => void }) {
                             {r.email && <span className="ml-2 text-[10px] text-ink-soft">· {r.email}</span>}
                           </div>
                           <p className="mt-1.5 text-[13px] text-ink-soft whitespace-pre-wrap">{r.message}</p>
+                          <p className={`mt-2 text-[10px] ${r.notificationStatus === "failed" ? "text-red-400" : "text-gold-soft/80"}`}>
+                            Email alert: {r.notificationStatus === "sent" ? "Sent" : r.notificationStatus === "pending" ? "Pending" : r.notificationStatus === "failed" ? "Failed — check notification settings." : "Status unavailable"}
+                          </p>
                         </li>
                       ))}
                       {rows.length === 0 && <li className="text-xs text-ink-soft/70">No feedback yet.</li>}
@@ -4169,14 +4259,6 @@ function Index() {
                   <div className="text-sm text-ink truncate">parrucadari@gmail.com</div>
                 </div>
               </a>
-              <a href="tel:+436641472727"
-                 className="group flex items-center gap-3 rounded-lg border border-gold/30 bg-navy/42 p-4 hover:border-gold hover:bg-navy/58 transition">
-                <Phone className="text-gold shrink-0" size={20} />
-                <div>
-                  <div className="text-[11px] uppercase tracking-wider text-ink-soft">{t.phone}</div>
-                  <div className="text-sm text-ink">+43 664 147 2727</div>
-                </div>
-              </a>
               <a href="https://www.linkedin.com/in/dari-parruca-71ab4b122" target="_blank" rel="noreferrer"
                  className="group flex items-center gap-3 rounded-lg border border-gold/30 bg-navy/42 p-4 hover:border-gold hover:bg-navy/58 transition">
                 <Linkedin className="text-gold shrink-0" size={20} />
@@ -4229,7 +4311,6 @@ function Index() {
           <div className="flex items-center justify-center gap-4 text-gold-soft mb-3">
             <a href="mailto:parrucadari@gmail.com" aria-label="Email" className="hover:text-gold"><Mail size={18} /></a>
             <a href="https://www.linkedin.com/in/dari-parruca-71ab4b122" target="_blank" rel="noreferrer" aria-label="LinkedIn" className="hover:text-gold"><Linkedin size={18} /></a>
-            <a href="tel:+436641472727" aria-label="Phone" className="hover:text-gold"><Phone size={18} /></a>
           </div>
           <p className="text-xs text-ink-soft/70 tracking-wider">© {new Date().getFullYear()} Dari Parruca · Crafted with care</p>
           <p

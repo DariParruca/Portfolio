@@ -1,29 +1,40 @@
+import process from "node:process";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { H3Event, toResponse } from "h3-v2";
-import { rootRouteId, defaultSerovalPlugins, makeSerovalPlugin, createRawStreamRPCPlugin, invariant, isNotFound, isRedirect, getScriptPreloadAttrs, getStylesheetHref, resolveManifestCssLink, resolveManifestAssetLink, createSerializationAdapter, isResolvedRedirect, executeRewriteInput } from "@tanstack/router-core";
-import { toCrossJSONStream, fromJSON, toCrossJSONAsync } from "seroval";
-import { createMemoryHistory } from "@tanstack/history";
-import { mergeHeaders } from "@tanstack/router-core/ssr/client";
-import { getNormalizedURL, getOrigin, normalizeSsrResponse, attachRouterServerSsrUtils, replaceSsrResponse, stripSsrResponseBody, isSsrResponse } from "@tanstack/router-core/ssr/server";
-import "react";
-import { RouterProvider } from "@tanstack/react-router";
-import { jsx } from "react/jsx-runtime";
-import { defineHandlerCallback, renderRouterToStream } from "@tanstack/react-router/ssr/server";
+import { H as H3Event, t as toResponse } from "../_libs/h3-v2.mjs";
+import { z as defineHandlerCallback, A as resolveManifestAssetLink, s as resolveManifestCssLink, j as rootRouteId, C as getNormalizedURL, w as waitForReason, D as isPromise, E as normalizeSsrResponse, F as attachRouterServerSsrUtils, G as _getRenderedMatches, H as stripSsrResponseBody, I as bindSsrResponseToRequest, J as createSerializationAdapter, i as invariant, e as isNotFound, K as isRedirect, L as mergeHeaders, M as executeRewriteInput, a as isDangerousProtocol, N as replaceSsrResponse, O as isSsrResponse, P as disposeSsrResponse, Q as makeSerovalPlugin, p as getScriptPreloadAttrs, S as getStylesheetHref, T as createRawStreamRPCPlugin, U as defaultSerovalDeserializerPlugins } from "../_libs/tanstack__router-core.mjs";
+import { f as fromJSON, t as toCrossJSONAsync, d as toCrossJSONStream } from "../_libs/seroval.mjs";
+import { c as createServerHistory } from "../_libs/tanstack__history.mjs";
+import { j as jsxRuntimeExports } from "../_libs/react.mjs";
+import { r as renderRouterToStream, R as RouterProvider } from "../_libs/tanstack__react-router.mjs";
+import "../_libs/unenv.mjs";
+
+
+import "../_libs/rou3.mjs";
+import "../_libs/srvx.mjs";
+
+
+
+
+
+import "../_libs/cookie-es.mjs";
+import "../_libs/seroval-plugins.mjs";
+import "../_libs/react-dom.mjs";
+import "../_libs/isbot.mjs";
 function StartServer(props) {
-  return /* @__PURE__ */ jsx(RouterProvider, { router: props.router });
+  return /* @__PURE__ */ jsxRuntimeExports.jsx(RouterProvider, { router: props.router });
 }
 var defaultStreamHandler = defineHandlerCallback(({ request, router, responseHeaders }) => renderRouterToStream({
   request,
   router,
   responseHeaders,
-  children: /* @__PURE__ */ jsx(StartServer, { router })
+  children: /* @__PURE__ */ jsxRuntimeExports.jsx(StartServer, { router })
 }));
 var GLOBAL_EVENT_STORAGE_KEY = /* @__PURE__ */ Symbol.for("tanstack-start:event-storage");
 var globalObj$1 = globalThis;
 if (!globalObj$1[GLOBAL_EVENT_STORAGE_KEY]) globalObj$1[GLOBAL_EVENT_STORAGE_KEY] = new AsyncLocalStorage();
 var eventStorage = globalObj$1[GLOBAL_EVENT_STORAGE_KEY];
 function isPromiseLike(value) {
-  return typeof value.then === "function";
+  return (typeof value === "object" || typeof value === "function") && value !== null && typeof value.then === "function";
 }
 function getSetCookieValues(headers) {
   const headersWithSetCookie = headers;
@@ -40,13 +51,23 @@ function mergeEventResponseHeaders(response, event) {
   for (const cookie of responseSetCookies) response.headers.append("set-cookie", cookie);
   for (const cookie of eventSetCookies) response.headers.append("set-cookie", cookie);
 }
-function attachResponseHeaders(value, event) {
-  if (isPromiseLike(value)) return value.then((resolved) => {
-    if (resolved instanceof Response) mergeEventResponseHeaders(resolved, event);
-    return resolved;
-  });
-  if (value instanceof Response) mergeEventResponseHeaders(value, event);
-  return value;
+function finalizeResponse(value, event) {
+  const response = ensureResponse(value);
+  mergeEventResponseHeaders(response, event);
+  return response;
+}
+function finalizeMaybeResponse(value, event) {
+  if (isPromiseLike(value)) return Promise.resolve(value).then((resolved) => finalizeResponse(resolved, event), (error) => finalizeResponse(handleResponseError(error), event));
+  return finalizeResponse(value, event);
+}
+function ensureResponse(value) {
+  if (value instanceof Response) return value;
+  return new Response("Internal Server Error", { status: 500 });
+}
+function handleResponseError(error) {
+  if (error instanceof Response) return error;
+  if (error instanceof Error) throw error;
+  return new Response("Internal Server Error", { status: 500 });
 }
 function requestHandler(handler) {
   return (request, requestOpts) => {
@@ -60,7 +81,13 @@ function requestHandler(handler) {
       });
       throw error;
     }
-    return toResponse(attachResponseHeaders(eventStorage.run({ h3Event }, () => handler(request, requestOpts)), h3Event), h3Event);
+    let response;
+    try {
+      response = eventStorage.run({ h3Event }, () => handler(request, requestOpts));
+    } catch (error) {
+      response = handleResponseError(error);
+    }
+    return toResponse(finalizeMaybeResponse(response, h3Event), h3Event);
   };
 }
 function getH3Event() {
@@ -73,7 +100,7 @@ function getResponse() {
 }
 var HEADERS = { TSS_SHELL: "X-TSS_SHELL" };
 async function getStartManifest(matchedRoutes) {
-  const { tsrStartManifest } = await import("./_tanstack-start-manifest_v-BjzyLKsw.js");
+  const { tsrStartManifest } = await import("../_tanstack-start-manifest_v-CVqH5uEg.mjs");
   const startManifest = tsrStartManifest();
   let routes = startManifest.routes;
   routes[rootRouteId];
@@ -98,7 +125,7 @@ async function getServerFnById(id, access) {
   if (!serverFnInfo) {
     throw new Error("Server function info not found for " + id);
   }
-  const fnModule = serverFnInfo.module ?? await serverFnInfo.importer();
+  const fnModule = serverFnInfo.module ??= await serverFnInfo.importer();
   if (!fnModule) {
     throw new Error("Server function module not resolved for " + id);
   }
@@ -113,18 +140,209 @@ var TSS_SERVER_FUNCTION = /* @__PURE__ */ Symbol.for("TSS_SERVER_FUNCTION");
 var X_TSS_SERIALIZED = "x-tss-serialized";
 var X_TSS_RAW_RESPONSE = "x-tss-raw";
 var TSS_CONTENT_TYPE_FRAMED = "application/x-tss-framed";
-var FrameType = {
-  /** Seroval JSON chunk (NDJSON line) */
-  JSON: 0,
-  /** Raw stream data chunk */
-  CHUNK: 1,
-  /** Raw stream end (EOF) */
-  END: 2,
-  /** Raw stream error */
-  ERROR: 3
-};
+var FRAME_TYPE_JSON = 0;
+var FRAME_TYPE_CHUNK = 1;
+var FRAME_TYPE_END = 2;
+var FRAME_TYPE_ERROR = 3;
 var FRAME_HEADER_SIZE = 9;
+var MAX_FRAME_PAYLOAD_SIZE = 16 * 1024 * 1024;
+var MAX_FRAMED_STREAMS = 1024;
 var TSS_CONTENT_TYPE_FRAMED_VERSIONED = `${TSS_CONTENT_TYPE_FRAMED}; v=1`;
+var GLOBAL_STORAGE_KEY = /* @__PURE__ */ Symbol.for("tanstack-start:start-storage-context");
+var globalObj = globalThis;
+if (!globalObj[GLOBAL_STORAGE_KEY]) globalObj[GLOBAL_STORAGE_KEY] = new AsyncLocalStorage();
+var startStorage = globalObj[GLOBAL_STORAGE_KEY];
+async function runWithStartContext(context, fn) {
+  return startStorage.run(context, fn);
+}
+function getStartContext(opts) {
+  const context = startStorage.getStore();
+  if (!context && opts?.throwIfNotFound !== false) throw new Error(`No Start context found in AsyncLocalStorage. Make sure you are using the function within the server runtime.`);
+  return context;
+}
+var getStartOptions = () => getStartContext().startOptions;
+function getSerovalPlugins(routerPlugins) {
+  return [...getStartOptions()?.serializationAdapters?.map(makeSerovalPlugin) ?? [], ...routerPlugins];
+}
+var textEncoder$1 = new TextEncoder();
+var EMPTY_PAYLOAD = new Uint8Array(0);
+var MAX_ERROR_MESSAGE_CODE_UNITS = 4096;
+function encodeFrame(type, streamId, payload) {
+  if (payload.byteLength > MAX_FRAME_PAYLOAD_SIZE) throw new RangeError(`Frame payload exceeds ${MAX_FRAME_PAYLOAD_SIZE} bytes`);
+  const frame = new Uint8Array(FRAME_HEADER_SIZE + payload.length);
+  frame[0] = type;
+  frame[1] = streamId >>> 24 & 255;
+  frame[2] = streamId >>> 16 & 255;
+  frame[3] = streamId >>> 8 & 255;
+  frame[4] = streamId & 255;
+  frame[5] = payload.length >>> 24 & 255;
+  frame[6] = payload.length >>> 16 & 255;
+  frame[7] = payload.length >>> 8 & 255;
+  frame[8] = payload.length & 255;
+  frame.set(payload, FRAME_HEADER_SIZE);
+  return frame;
+}
+function encodeErrorPayload(error) {
+  const originalMessage = error instanceof Error ? error.message : String(error ?? "Unknown error");
+  const message = originalMessage.length > MAX_ERROR_MESSAGE_CODE_UNITS ? `${originalMessage.slice(0, MAX_ERROR_MESSAGE_CODE_UNITS)}…` : originalMessage;
+  return textEncoder$1.encode(message);
+}
+function createMultiplexedStream(recordStream, options = {}) {
+  let controller;
+  let stopped = false;
+  let activePumps = 0;
+  let wakeDemand;
+  let admission;
+  const readers = /* @__PURE__ */ new Set();
+  const pendingRawStreams = /* @__PURE__ */ new Set();
+  const abortOutput = () => errorOutput(options.signal?.reason);
+  const wakeAdmission = () => {
+    const wake = wakeDemand;
+    wakeDemand = void 0;
+    wake?.();
+  };
+  const cancelReader = (reader, reason) => {
+    reader.cancel(reason).catch(() => {
+    });
+  };
+  const cancelStream = (stream, reason) => {
+    stream.cancel(reason).catch(() => {
+    });
+  };
+  const stop = (reason) => {
+    if (stopped) return false;
+    stopped = [reason];
+    options.signal?.removeEventListener("abort", abortOutput);
+    wakeAdmission();
+    for (const reader of readers) cancelReader(reader, reason);
+    for (const stream of pendingRawStreams) cancelStream(stream, reason);
+    pendingRawStreams.clear();
+    return true;
+  };
+  const errorOutput = (error) => {
+    if (!stop(error)) return;
+    try {
+      controller.error(error);
+    } catch {
+    }
+  };
+  const waitForDemand = async () => {
+    while (!stopped && (controller.desiredSize ?? 0) <= 0) await new Promise((resolve) => {
+      wakeDemand = resolve;
+    });
+    return !stopped;
+  };
+  const admitFrame = (type, streamId, payload) => {
+    if (stopped) return false;
+    if (!admission && (controller.desiredSize ?? 0) > 0) {
+      controller.enqueue(encodeFrame(type, streamId, payload));
+      return true;
+    }
+    const runAdmission = async () => {
+      if (!await waitForDemand()) return false;
+      controller.enqueue(encodeFrame(type, streamId, payload));
+      return true;
+    };
+    const result = admission ? admission.then(runAdmission) : runAdmission();
+    const clearAdmission = () => {
+      if (admission === tail) admission = void 0;
+    };
+    const tail = result.then(clearAdmission, clearAdmission);
+    admission = tail;
+    return result;
+  };
+  const maybeClose = () => {
+    if (activePumps !== 0 || !stop()) return;
+    try {
+      controller.close();
+    } catch {
+    }
+  };
+  const startPump = (pump) => {
+    activePumps++;
+    pump().then(() => {
+      activePumps--;
+      maybeClose();
+    }, (error) => {
+      activePumps--;
+      errorOutput(error);
+    });
+  };
+  async function pumpRawStream(streamId, stream) {
+    const reader = stream.getReader();
+    readers.add(reader);
+    try {
+      while (!stopped) {
+        const { done, value } = await reader.read();
+        if (stopped) return;
+        if (done) {
+          const frameAdmission = admitFrame(FRAME_TYPE_END, streamId, EMPTY_PAYLOAD);
+          if (frameAdmission !== true) await frameAdmission;
+          return;
+        }
+        if (!(value instanceof Uint8Array)) throw new TypeError("RawStream chunks must be Uint8Array");
+        let offset = 0;
+        do {
+          const frameAdmission = admitFrame(FRAME_TYPE_CHUNK, streamId, value.byteLength <= MAX_FRAME_PAYLOAD_SIZE ? value : value.subarray(offset, offset + MAX_FRAME_PAYLOAD_SIZE));
+          if (frameAdmission !== true && (frameAdmission === false || !await frameAdmission)) return;
+          offset += MAX_FRAME_PAYLOAD_SIZE;
+        } while (offset < value.byteLength);
+      }
+    } catch (error) {
+      if (!stopped) {
+        const frameAdmission = admitFrame(FRAME_TYPE_ERROR, streamId, encodeErrorPayload(error));
+        if (frameAdmission !== true) await frameAdmission;
+      }
+    } finally {
+      readers.delete(reader);
+      reader.releaseLock();
+    }
+  }
+  async function pumpRecords() {
+    const reader = recordStream.getReader();
+    readers.add(reader);
+    try {
+      while (!stopped) {
+        const { done, value } = await reader.read();
+        if (stopped) {
+          if (!done) for (const registration of value.rawStreams) cancelStream(registration.stream, stopped[0]);
+          return;
+        }
+        if (done) return;
+        for (const registration of value.rawStreams) pendingRawStreams.add(registration.stream);
+        const frameAdmission = admitFrame(FRAME_TYPE_JSON, 0, value.json);
+        if (frameAdmission !== true && (frameAdmission === false || !await frameAdmission)) return;
+        for (const registration of value.rawStreams) {
+          pendingRawStreams.delete(registration.stream);
+          startPump(pumpRawStream.bind(void 0, registration.id, registration.stream));
+        }
+      }
+    } catch (error) {
+      if (!stopped) errorOutput(error);
+    } finally {
+      readers.delete(reader);
+      reader.releaseLock();
+    }
+  }
+  return new ReadableStream({
+    start(ctrl) {
+      controller = ctrl;
+      if (options.signal?.aborted) {
+        cancelStream(recordStream, options.signal.reason);
+        errorOutput(options.signal.reason);
+        return;
+      }
+      options.signal?.addEventListener("abort", abortOutput, { once: true });
+      startPump(pumpRecords);
+    },
+    pull() {
+      wakeAdmission();
+    },
+    cancel(reason) {
+      if (stop(reason)) options.onCancel?.(reason);
+    }
+  });
+}
 function isSafeKey(key) {
   return key !== "__proto__" && key !== "constructor" && key !== "prototype";
 }
@@ -144,19 +362,6 @@ function createNullProtoObject(source) {
   for (const key of Object.keys(source)) if (isSafeKey(key)) obj[key] = source[key];
   return obj;
 }
-var GLOBAL_STORAGE_KEY = /* @__PURE__ */ Symbol.for("tanstack-start:start-storage-context");
-var globalObj = globalThis;
-if (!globalObj[GLOBAL_STORAGE_KEY]) globalObj[GLOBAL_STORAGE_KEY] = new AsyncLocalStorage();
-var startStorage = globalObj[GLOBAL_STORAGE_KEY];
-async function runWithStartContext(context, fn) {
-  return startStorage.run(context, fn);
-}
-function getStartContext(opts) {
-  const context = startStorage.getStore();
-  if (!context && opts?.throwIfNotFound !== false) throw new Error(`No Start context found in AsyncLocalStorage. Make sure you are using the function within the server runtime.`);
-  return context;
-}
-var getStartOptions = () => getStartContext().startOptions;
 function flattenMiddlewares(middlewares, maxDepth = 100) {
   const seen = /* @__PURE__ */ new Set();
   const flattened = [];
@@ -255,138 +460,28 @@ async function getFailureResponse(opts, ctx) {
     status: 403
   });
 }
-function getDefaultSerovalPlugins() {
-  return [...getStartOptions()?.serializationAdapters?.map(makeSerovalPlugin) ?? [], ...defaultSerovalPlugins];
-}
-var textEncoder = new TextEncoder();
-var EMPTY_PAYLOAD = new Uint8Array(0);
-function encodeFrame(type, streamId, payload) {
-  const frame = new Uint8Array(FRAME_HEADER_SIZE + payload.length);
-  frame[0] = type;
-  frame[1] = streamId >>> 24 & 255;
-  frame[2] = streamId >>> 16 & 255;
-  frame[3] = streamId >>> 8 & 255;
-  frame[4] = streamId & 255;
-  frame[5] = payload.length >>> 24 & 255;
-  frame[6] = payload.length >>> 16 & 255;
-  frame[7] = payload.length >>> 8 & 255;
-  frame[8] = payload.length & 255;
-  frame.set(payload, FRAME_HEADER_SIZE);
-  return frame;
-}
-function encodeJSONFrame(json) {
-  return encodeFrame(FrameType.JSON, 0, textEncoder.encode(json));
-}
-function encodeChunkFrame(streamId, chunk) {
-  return encodeFrame(FrameType.CHUNK, streamId, chunk);
-}
-function encodeEndFrame(streamId) {
-  return encodeFrame(FrameType.END, streamId, EMPTY_PAYLOAD);
-}
-function encodeErrorFrame(streamId, error) {
-  const message = error instanceof Error ? error.message : String(error ?? "Unknown error");
-  return encodeFrame(FrameType.ERROR, streamId, textEncoder.encode(message));
-}
-function createMultiplexedStream(jsonStream, rawStreams, lateStreamSource) {
-  let controller;
-  let cancelled = false;
-  const readers = [];
-  const enqueue = (frame) => {
-    if (cancelled) return false;
-    try {
-      controller.enqueue(frame);
-      return true;
-    } catch {
-      return false;
-    }
-  };
-  const errorOutput = (error) => {
-    if (cancelled) return;
-    cancelled = true;
-    try {
-      controller.error(error);
-    } catch {
-    }
-    for (const reader of readers) reader.cancel().catch(() => {
-    });
-  };
-  async function pumpRawStream(streamId, stream) {
-    const reader = stream.getReader();
-    readers.push(reader);
-    try {
-      while (!cancelled) {
-        const { done, value } = await reader.read();
-        if (done) {
-          enqueue(encodeEndFrame(streamId));
-          return;
-        }
-        if (!enqueue(encodeChunkFrame(streamId, value))) return;
-      }
-    } catch (error) {
-      enqueue(encodeErrorFrame(streamId, error));
-    } finally {
-      reader.releaseLock();
-    }
-  }
-  async function pumpJSON() {
-    const reader = jsonStream.getReader();
-    readers.push(reader);
-    try {
-      while (!cancelled) {
-        const { done, value } = await reader.read();
-        if (done) return;
-        if (!enqueue(encodeJSONFrame(value))) return;
-      }
-    } catch (error) {
-      errorOutput(error);
-      throw error;
-    } finally {
-      reader.releaseLock();
-    }
-  }
-  async function pumpLateStreams() {
-    if (!lateStreamSource) return [];
-    const lateStreamPumps = [];
-    const reader = lateStreamSource.getReader();
-    readers.push(reader);
-    try {
-      while (!cancelled) {
-        const { done, value } = await reader.read();
-        if (done) break;
-        lateStreamPumps.push(pumpRawStream(value.id, value.stream));
-      }
-    } finally {
-      reader.releaseLock();
-    }
-    return lateStreamPumps;
-  }
-  return new ReadableStream({
-    async start(ctrl) {
-      controller = ctrl;
-      const pumps = [pumpJSON()];
-      for (const [streamId, stream] of rawStreams) pumps.push(pumpRawStream(streamId, stream));
-      if (lateStreamSource) pumps.push(pumpLateStreams());
-      try {
-        const latePumps = (await Promise.all(pumps)).find(Array.isArray);
-        if (latePumps && latePumps.length > 0) await Promise.all(latePumps);
-        if (!cancelled) try {
-          controller.close();
-        } catch {
-        }
-      } catch {
-      }
-    },
-    cancel() {
-      cancelled = true;
-      for (const reader of readers) reader.cancel().catch(() => {
-      });
-      readers.length = 0;
-    }
-  });
-}
 var serovalPlugins = void 0;
 var FORM_DATA_CONTENT_TYPES = ["multipart/form-data", "application/x-www-form-urlencoded"];
 var MAX_PAYLOAD_SIZE = 1e6;
+var MAX_PENDING_SERIALIZATION_RECORDS = 1024;
+var MAX_PENDING_SERIALIZATION_BYTES = 32 * 1024 * 1024;
+var textEncoder = new TextEncoder();
+function encodeSerializationRecord(value) {
+  return textEncoder.encode(JSON.stringify(value));
+}
+function exceedsPendingSerializationLimit(record, recordCount, pendingBytes) {
+  return recordCount >= MAX_PENDING_SERIALIZATION_RECORDS || pendingBytes + record.byteLength > MAX_PENDING_SERIALIZATION_BYTES;
+}
+function runSerializationCleanup(dispose) {
+  try {
+    dispose();
+  } catch {
+  }
+}
+function cancelRawStream(stream, reason) {
+  stream.cancel(reason).catch(() => {
+  });
+}
 var handleServerAction = async ({ request, context, serverFnId }) => {
   const methodUpper = request.method.toUpperCase();
   const url = new URL(request.url);
@@ -396,204 +491,276 @@ var handleServerAction = async ({ request, context, serverFnId }) => {
     headers: { Allow: action.method }
   });
   const isServerFn = request.headers.get("x-tsr-serverFn") === "true";
-  if (!serovalPlugins) serovalPlugins = getDefaultSerovalPlugins();
+  serovalPlugins ??= getSerovalPlugins(defaultSerovalDeserializerPlugins);
   const contentType = request.headers.get("Content-Type");
-  function parsePayload(payload) {
-    return fromJSON(payload, { plugins: serovalPlugins });
-  }
-  return await (async () => {
-    try {
-      let serializeResult = function(res2) {
-        let nonStreamingBody = void 0;
-        const alsResponse = getResponse();
-        if (res2 !== void 0) {
-          const rawStreams = /* @__PURE__ */ new Map();
-          let initialPhase = true;
-          let lateStreamWriter;
-          let lateStreamReadable = void 0;
-          const pendingLateStreams = [];
-          const plugins = [createRawStreamRPCPlugin((id, stream) => {
-            if (initialPhase) {
-              rawStreams.set(id, stream);
-              return;
-            }
-            if (lateStreamWriter) {
-              lateStreamWriter.write({
-                id,
-                stream
-              }).catch(() => {
-              });
-              return;
-            }
-            pendingLateStreams.push({
-              id,
-              stream
-            });
-          }), ...serovalPlugins || []];
-          let done = false;
-          const callbacks = {
-            onParse: (value) => {
-              nonStreamingBody = value;
-            },
-            onDone: () => {
-              done = true;
-            },
-            onError: (error) => {
-              throw error;
-            }
-          };
-          toCrossJSONStream(res2, {
-            refs: /* @__PURE__ */ new Map(),
-            plugins,
-            onParse(value) {
-              callbacks.onParse(value);
-            },
-            onDone() {
-              callbacks.onDone();
-            },
-            onError: (error) => {
-              callbacks.onError(error);
-            }
-          });
-          initialPhase = false;
-          if (done && rawStreams.size === 0) return new Response(nonStreamingBody ? JSON.stringify(nonStreamingBody) : void 0, {
-            status: alsResponse.status,
-            statusText: alsResponse.statusText,
-            headers: {
-              "Content-Type": "application/json",
-              [X_TSS_SERIALIZED]: "true"
-            }
-          });
-          const { readable, writable } = new TransformStream();
-          lateStreamReadable = readable;
-          lateStreamWriter = writable.getWriter();
-          for (const registration of pendingLateStreams) lateStreamWriter.write(registration).catch(() => {
-          });
-          pendingLateStreams.length = 0;
-          const multiplexedStream = createMultiplexedStream(new ReadableStream({
-            start(controller) {
-              callbacks.onParse = (value) => {
-                controller.enqueue(JSON.stringify(value) + "\n");
-              };
-              callbacks.onDone = () => {
-                try {
-                  controller.close();
-                } catch {
-                }
-                lateStreamWriter?.close().catch(() => {
-                }).finally(() => {
-                  lateStreamWriter = void 0;
-                });
-              };
-              callbacks.onError = (error) => {
-                controller.error(error);
-                lateStreamWriter?.abort(error).catch(() => {
-                }).finally(() => {
-                  lateStreamWriter = void 0;
-                });
-              };
-              if (nonStreamingBody !== void 0) callbacks.onParse(nonStreamingBody);
-              if (done) callbacks.onDone();
-            },
-            cancel() {
-              lateStreamWriter?.abort().catch(() => {
-              });
-              lateStreamWriter = void 0;
-            }
-          }), rawStreams, lateStreamReadable);
-          return new Response(multiplexedStream, {
-            status: alsResponse.status,
-            statusText: alsResponse.statusText,
-            headers: {
-              "Content-Type": TSS_CONTENT_TYPE_FRAMED_VERSIONED,
-              [X_TSS_SERIALIZED]: "true"
-            }
-          });
-        }
-        return new Response(void 0, {
-          status: alsResponse.status,
-          statusText: alsResponse.statusText
-        });
-      };
-      let res = await (async () => {
-        if (FORM_DATA_CONTENT_TYPES.some((type) => contentType && contentType.includes(type))) {
-          if (methodUpper === "GET") {
-            if (false) ;
-            invariant();
-          }
-          const formData = await request.formData();
-          const serializedContext = formData.get(TSS_FORMDATA_CONTEXT);
-          formData.delete(TSS_FORMDATA_CONTEXT);
-          const params = {
-            context,
-            data: formData,
-            method: methodUpper
-          };
-          if (typeof serializedContext === "string") try {
-            const deserializedContext = fromJSON(JSON.parse(serializedContext), { plugins: serovalPlugins });
-            if (typeof deserializedContext === "object" && deserializedContext) params.context = safeObjectMerge(deserializedContext, context);
-          } catch (e) {
-            if (false) ;
-          }
-          return await action(params);
-        }
-        if (methodUpper === "GET") {
-          const payloadParam = url.searchParams.get("payload");
-          if (payloadParam && payloadParam.length > MAX_PAYLOAD_SIZE) throw new Error("Payload too large");
-          const payload2 = payloadParam ? parsePayload(JSON.parse(payloadParam)) : {};
-          payload2.context = safeObjectMerge(payload2.context, context);
-          payload2.method = methodUpper;
-          return await action(payload2);
-        }
-        let jsonPayload;
-        if (contentType?.includes("application/json")) jsonPayload = await request.json();
-        const payload = jsonPayload ? parsePayload(jsonPayload) : {};
-        payload.context = safeObjectMerge(payload.context, context);
-        payload.method = methodUpper;
-        return await action(payload);
-      })();
-      const unwrapped = res.result || res.error;
-      if (isNotFound(res)) res = isNotFoundResponse(res);
-      if (!isServerFn) return unwrapped;
-      if (unwrapped instanceof Response) {
-        if (isRedirect(unwrapped)) return unwrapped;
-        unwrapped.headers.set(X_TSS_RAW_RESPONSE, "true");
-        return unwrapped;
+  try {
+    let res;
+    if (FORM_DATA_CONTENT_TYPES.some((type) => contentType && contentType.includes(type))) {
+      if (methodUpper === "GET") {
+        if (false) ;
+        invariant();
       }
-      return serializeResult(res);
-    } catch (error) {
-      if (error instanceof Response) return error;
-      if (isNotFound(error)) return isNotFoundResponse(error);
-      console.info();
-      console.info("Server Fn Error!");
-      console.info();
-      console.error(error);
-      console.info();
-      const serializedError = JSON.stringify(await Promise.resolve(toCrossJSONAsync(error, {
-        refs: /* @__PURE__ */ new Map(),
-        plugins: serovalPlugins
-      })));
-      const response = getResponse();
+      const formData = await request.formData();
+      const serializedContext = formData.get(TSS_FORMDATA_CONTEXT);
+      formData.delete(TSS_FORMDATA_CONTEXT);
+      const params = {
+        context,
+        data: formData,
+        method: methodUpper
+      };
+      if (typeof serializedContext === "string") try {
+        const deserializedContext = fromJSON(JSON.parse(serializedContext), { plugins: serovalPlugins });
+        if (typeof deserializedContext === "object" && deserializedContext) params.context = safeObjectMerge(deserializedContext, context);
+      } catch (e) {
+        if (false) ;
+      }
+      res = await action(params);
+    } else if (methodUpper === "GET") {
+      const payloadParam = url.searchParams.get("payload");
+      if (payloadParam && payloadParam.length > MAX_PAYLOAD_SIZE) throw new Error("Payload too large");
+      const payload = payloadParam ? fromJSON(JSON.parse(payloadParam), { plugins: serovalPlugins }) : void 0;
+      res = await action({
+        data: payload?.data,
+        context: safeObjectMerge(payload?.context, context),
+        method: methodUpper
+      });
+    } else {
+      const payload = contentType?.includes("application/json") ? fromJSON(await request.json(), { plugins: serovalPlugins }) : void 0;
+      res = await action({
+        data: payload?.data,
+        context: safeObjectMerge(payload?.context, context),
+        method: methodUpper
+      });
+    }
+    const unwrapped = res.error !== void 0 ? res.error : res.result;
+    if (isNotFound(res)) res = isNotFoundResponse(res);
+    if (!isServerFn && (unwrapped instanceof Response || unwrapped === null || typeof unwrapped !== "object")) return unwrapped;
+    if (unwrapped instanceof Response) {
+      if (isRedirect(unwrapped)) return unwrapped;
+      unwrapped.headers.set(X_TSS_RAW_RESPONSE, "true");
+      return unwrapped;
+    }
+    return serializeResult(res, request.signal, serovalPlugins);
+  } catch (error) {
+    if (error instanceof Response) return error;
+    if (isNotFound(error)) return isNotFoundResponse(error);
+    console.error("Server Fn Error!", error);
+    const serializedError = JSON.stringify(await toCrossJSONAsync(error, {
+      refs: /* @__PURE__ */ new Map(),
+      plugins: serovalPlugins
+    }));
+    const response = getResponse();
+    const headers = {
+      "Content-Type": "application/json",
+      [X_TSS_SERIALIZED]: "true"
+    };
+    try {
       return new Response(serializedError, {
         status: response.status ?? 500,
         statusText: response.statusText,
+        headers
+      });
+    } catch {
+      return new Response(serializedError, {
+        status: 500,
+        statusText: "",
+        headers
+      });
+    }
+  }
+};
+function serializeResult(res, signal, plugins) {
+  const alsResponse = getResponse();
+  const initialRecords = [];
+  let initialBytes = 0;
+  const pendingRawStreams = [];
+  let done = false;
+  let initialParsed = false;
+  let serializationFailure;
+  let disposeSerialization;
+  let onParse = (value, initial) => {
+    if (serializationFailure) return;
+    initialParsed ||= initial;
+    const record = encodeSerializationRecord(value);
+    if (exceedsPendingSerializationLimit(record, initialRecords.length, initialBytes)) {
+      serializationFailure = [/* @__PURE__ */ new Error("Server function serialization exceeded its pending output limit")];
+      return;
+    }
+    initialRecords.push(record);
+    initialBytes += record.byteLength;
+  };
+  let onDone = () => {
+    if (initialParsed) done = true;
+  };
+  let onError = (error) => {
+    serializationFailure ??= [error];
+  };
+  const rawStreamPlugin = createRawStreamRPCPlugin((id, stream) => {
+    if (serializationFailure) {
+      cancelRawStream(stream, serializationFailure[0]);
+      return;
+    }
+    if (id > MAX_FRAMED_STREAMS) {
+      const error = /* @__PURE__ */ new Error(`Too many raw streams in framed response (max ${MAX_FRAMED_STREAMS})`);
+      cancelRawStream(stream, error);
+      onError(error);
+      return;
+    }
+    pendingRawStreams.push({
+      id,
+      stream
+    });
+  });
+  const dispose = toCrossJSONStream(res, {
+    refs: /* @__PURE__ */ new Map(),
+    plugins: [rawStreamPlugin, ...plugins],
+    onParse(value, initial) {
+      onParse(value, initial);
+    },
+    onDone() {
+      onDone();
+    },
+    onError: (error) => {
+      onError(error);
+    }
+  });
+  if (serializationFailure) {
+    runSerializationCleanup(dispose);
+    for (const registration of pendingRawStreams) cancelRawStream(registration.stream, serializationFailure[0]);
+    throw serializationFailure[0];
+  }
+  if (!done) disposeSerialization = dispose;
+  if (done && pendingRawStreams.length === 0 && initialRecords.length === 1) return new Response(initialRecords[0], {
+    status: alsResponse.status,
+    statusText: alsResponse.statusText,
+    headers: {
+      "Content-Type": "application/json",
+      [X_TSS_SERIALIZED]: "true"
+    }
+  });
+  if (done && initialRecords.length === 1) {
+    const json = initialRecords[0];
+    if (json.byteLength > MAX_FRAME_PAYLOAD_SIZE) {
+      const error = /* @__PURE__ */ new Error("Server function serialization exceeded its pending output limit");
+      for (const registration of pendingRawStreams) cancelRawStream(registration.stream, error);
+      throw error;
+    }
+    const rawStreams = pendingRawStreams.splice(0);
+    initialRecords.length = 0;
+    return createFramedResponse(new ReadableStream({
+      start(controller) {
+        controller.enqueue({
+          json,
+          rawStreams
+        });
+        controller.close();
+      },
+      cancel(reason) {
+        for (const registration of rawStreams) cancelRawStream(registration.stream, reason);
+      }
+    }), { signal });
+  }
+  const { readable, writable } = new TransformStream();
+  const writer = writable.getWriter();
+  const recordAbortController = new AbortController();
+  let pendingBytes = 0;
+  const pendingRecords = /* @__PURE__ */ new Set();
+  const abortRecordStream = (error) => {
+    if (serializationFailure) return;
+    serializationFailure = [error];
+    const disposeCurrentSerialization = disposeSerialization;
+    disposeSerialization = void 0;
+    for (const registration of pendingRawStreams.splice(0)) cancelRawStream(registration.stream, error);
+    for (const record of pendingRecords) for (const registration of record.rawStreams) cancelRawStream(registration.stream, error);
+    pendingRecords.clear();
+    recordAbortController.abort(error);
+    writer.abort(error).catch(() => {
+    });
+    if (disposeCurrentSerialization) runSerializationCleanup(disposeCurrentSerialization);
+  };
+  const writeRecord = (json, rawStreams) => {
+    if (serializationFailure) {
+      for (const registration of rawStreams) cancelRawStream(registration.stream, serializationFailure[0]);
+      return false;
+    }
+    if (json.byteLength > MAX_FRAME_PAYLOAD_SIZE || exceedsPendingSerializationLimit(json, pendingRecords.size, pendingBytes)) {
+      const error = /* @__PURE__ */ new Error("Server function serialization exceeded its pending output limit");
+      for (const registration of rawStreams) cancelRawStream(registration.stream, error);
+      onError(error);
+      return false;
+    }
+    pendingBytes += json.byteLength;
+    const record = {
+      json,
+      rawStreams
+    };
+    pendingRecords.add(record);
+    writer.write(record).then(() => {
+      pendingRecords.delete(record);
+      pendingBytes -= json.byteLength;
+    }, (error) => {
+      const stillOwned = pendingRecords.delete(record);
+      pendingBytes -= json.byteLength;
+      if (stillOwned) for (const registration of rawStreams) cancelRawStream(registration.stream, error);
+    });
+    return true;
+  };
+  onParse = (value) => {
+    if (serializationFailure) return;
+    writeRecord(encodeSerializationRecord(value), pendingRawStreams.splice(0));
+  };
+  onDone = () => {
+    if (serializationFailure) return;
+    disposeSerialization = void 0;
+    writer.close().catch(() => {
+    });
+  };
+  onError = (error) => {
+    abortRecordStream(error);
+  };
+  const initialRawStreams = pendingRawStreams.splice(0);
+  for (let index = 0; index < initialRecords.length; index++) {
+    const isLast = index === initialRecords.length - 1;
+    if (!writeRecord(initialRecords[index], isLast ? initialRawStreams : [])) {
+      if (!isLast) for (const registration of initialRawStreams) cancelRawStream(registration.stream, serializationFailure[0]);
+      initialRecords.length = 0;
+      throw serializationFailure[0];
+    }
+  }
+  initialRecords.length = 0;
+  if (done) onDone();
+  writer.closed.catch((error) => {
+    abortRecordStream(error);
+  });
+  return createFramedResponse(readable, {
+    signal: AbortSignal.any([recordAbortController.signal, signal]),
+    onCancel: abortRecordStream
+  });
+  function createFramedResponse(records, options) {
+    const multiplexedStream = createMultiplexedStream(records, options);
+    try {
+      return new Response(multiplexedStream, {
+        status: alsResponse.status,
+        statusText: alsResponse.statusText,
         headers: {
-          "Content-Type": "application/json",
+          "Content-Type": TSS_CONTENT_TYPE_FRAMED_VERSIONED,
           [X_TSS_SERIALIZED]: "true"
         }
       });
+    } catch (error) {
+      cancelRawStream(multiplexedStream, error);
+      throw error;
     }
-  })();
-};
+  }
+}
 function isNotFoundResponse(error) {
   const { headers, ...rest } = error;
-  return new Response(JSON.stringify(rest), {
+  const response = new Response(JSON.stringify(rest), {
     status: 404,
-    headers: {
-      "Content-Type": "application/json",
-      ...headers || {}
-    }
+    headers
   });
+  response.headers.set("Content-Type", "application/json");
+  return response;
 }
 var LINK_PARAM_TOKEN_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/;
 var PRELOAD_AS_VALUES = /* @__PURE__ */ new Set([
@@ -1132,18 +1299,24 @@ var ServerFunctionSerializationAdapter = createSerializationAdapter({
   toSerializable: ({ serverFnMeta }) => ({ functionId: serverFnMeta.id }),
   fromSerializable: ({ functionId }) => {
     const fn = async (opts, signal) => {
-      return (await (await getServerFnById(functionId))(opts ?? {}, signal)).result;
+      const serverFn = await getServerFnById(functionId);
+      const result = await serverFn({
+        data: opts?.data,
+        context: opts?.context,
+        method: serverFn.method ?? "GET"
+      }, signal);
+      if (result.error !== void 0) throw result.error;
+      return result.result;
     };
     return fn;
   }
 });
 function getStartResponseHeaders(opts) {
-  return mergeHeaders({ "Content-Type": "text/html; charset=utf-8" }, ...opts.router.stores.matches.get().map((match) => {
+  return mergeHeaders({ "Content-Type": "text/html; charset=utf-8" }, ..._getRenderedMatches(opts.router.stores.matches.get()).map((match) => {
     return match.headers;
   }));
 }
 var entriesPromise;
-var hasWarnedMissingCsrfMiddleware = false;
 var defaultCsrfMiddleware = createCsrfMiddleware({ filter: (ctx) => ctx.handlerType === "serverFn" });
 var getCachedBaseManifest = createCachedBaseManifestLoader(() => getStartManifest());
 var getProdBaseManifest = () => getCachedBaseManifest();
@@ -1151,9 +1324,9 @@ var getBaseManifest = getProdBaseManifest;
 var createEarlyHintsForRequest = createEarlyHintsCollector;
 async function loadEntries() {
   const [routerEntry, startEntry, pluginAdapters] = await Promise.all([
-    import("./router-h0INaH-V.js"),
-    import("./start-C198wjFT.js"),
-    import("./empty-plugin-adapters-BFgPZ6_d.js")
+    import("./router-layrseex.mjs"),
+    import("./start-BU8YUrfY.mjs"),
+    import("./empty-plugin-adapters-BFgPZ6_d.mjs")
   ]);
   return {
     routerEntry,
@@ -1164,31 +1337,6 @@ async function loadEntries() {
 function getEntries() {
   if (!entriesPromise) entriesPromise = loadEntries();
   return entriesPromise;
-}
-function warnMissingCsrfMiddlewareOnce() {
-  if (hasWarnedMissingCsrfMiddleware) return;
-  hasWarnedMissingCsrfMiddleware = true;
-  console.warn(`TanStack Start server functions are not protected by the CSRF middleware.
-
-Server functions are same-origin RPC endpoints and should be protected from cross-site requests.
-
-Add the CSRF middleware in src/start.ts:
-
-  const csrfMiddleware = createCsrfMiddleware({
-    filter: (ctx) => ctx.handlerType === 'serverFn',
-  })
-
-  export const startInstance = createStart(() => ({
-    requestMiddleware: [csrfMiddleware],
-  }))
-
-If you intentionally handle CSRF another way, disable this warning:
-
-  tanstackStart({
-    serverFns: {
-      disableCsrfMiddlewareWarning: true,
-    },
-  })`);
 }
 var ROUTER_BASEPATH = "/";
 var SERVER_FN_BASE = "/_serverFn/";
@@ -1202,90 +1350,145 @@ function throwRouteHandlerError() {
 function throwIfMayNotDefer() {
   throw new Error(ERR_NO_DEFER);
 }
-function isSpecialResponse(value) {
-  return value instanceof Response || isRedirect(value);
+function getResponseFromResult(result) {
+  return isSsrResponse(result) || result instanceof Response ? result : result?.response;
 }
-function handleCtxResult(result) {
-  if (isSsrResponse(result) || isSpecialResponse(result)) return { response: result };
-  return result;
+var responseBodySources = /* @__PURE__ */ new WeakMap();
+function disposeResponseResult(result, reason) {
+  const response = getResponseFromResult(result);
+  if (isSsrResponse(response) || response instanceof Response) disposeSsrResponse(response, reason);
 }
-async function executeMiddleware(middlewares, ctx) {
+function hasResponseBody(value) {
+  return value instanceof Response && value.body !== null;
+}
+function inheritsResponseOwnership(ownership, candidate) {
+  return hasResponseBody(candidate) && (candidate.body === ownership.response.body || responseBodySources.get(candidate) === ownership.response);
+}
+function disposeResponseOwnership(ownership, reason) {
+  const { response, sourceBody, streamResponse } = ownership;
+  streamResponse?.dispose(reason);
+  if (!streamResponse || response.body !== sourceBody) response.body.cancel(reason).catch(() => {
+  });
+}
+function getOwnedResponse(ownership) {
+  const { response, sourceBody, streamResponse } = ownership;
+  if (!streamResponse) return response;
+  if (streamResponse.response === response && response.body === sourceBody) return streamResponse;
+  if (response.body === sourceBody) return {
+    ...streamResponse,
+    response
+  };
+  return {
+    ...streamResponse,
+    response,
+    dispose(reason) {
+      disposeResponseOwnership(ownership, reason);
+    }
+  };
+}
+function createLateResponseDisposer(signal) {
+  return (result) => disposeResponseResult(result, signal.reason);
+}
+async function executeMiddleware(middlewares, terminal, ctx, signal, terminalNext) {
   let index = -1;
-  let streamResponse;
+  let responseOwnership;
+  let settled = false;
+  const disposeAbandonedResult = createLateResponseDisposer(signal);
   const setResponse = (response) => {
-    if (isSsrResponse(response)) {
-      if (response.serverSsrCleanup === "stream") streamResponse = response;
-      ctx.response = response.response;
+    const ssrResponse = isSsrResponse(response) ? response : void 0;
+    const streamResponse = ssrResponse?.serverSsrCleanup === "stream" ? ssrResponse : void 0;
+    const exposed = ssrResponse ? ssrResponse.response : response;
+    const current = responseOwnership;
+    if (settled) {
+      if (exposed !== ctx.response) disposeResponseResult(response, "late middleware response");
       return;
     }
-    ctx.response = response;
+    if (current && current.response === exposed) current.streamResponse ??= streamResponse;
+    else if (current && inheritsResponseOwnership(current, exposed)) {
+      current.response = exposed;
+      current.streamResponse ??= streamResponse;
+    } else {
+      if (current) disposeResponseOwnership(current, "middleware response replaced");
+      if (hasResponseBody(exposed)) responseOwnership = {
+        response: exposed,
+        sourceBody: exposed.body,
+        streamResponse
+      };
+      else responseOwnership = void 0;
+    }
+    ctx.response = exposed;
   };
-  const disposeStreamResponse = async (reason) => {
-    const response = streamResponse;
-    if (!response) return;
-    streamResponse = void 0;
-    const currentResponse = ctx.response;
-    if (currentResponse === response.response || currentResponse instanceof Response && response.response.body !== null && currentResponse.body === response.response.body) ctx.response = void 0;
-    await response.dispose(reason);
+  const reconcileCtxResponse = () => {
+    if (ctx.response !== responseOwnership?.response) setResponse(ctx.response);
   };
-  const getFinalResponse = async () => {
-    const response = ctx.response;
-    if (!response) throwRouteHandlerError();
-    if (!streamResponse) return response;
-    if (response === streamResponse.response) return streamResponse;
-    if (streamResponse.response.body !== null && response.body === streamResponse.response.body) return {
-      ...streamResponse,
-      response
-    };
-    await disposeStreamResponse("middleware response replaced");
-    return response;
-  };
-  const next = async (nextCtx) => {
+  let nextPromise;
+  function next(nextCtx) {
+    const result = runNext(nextCtx);
+    nextPromise = result;
+    return result;
+  }
+  async function runNext(nextCtx) {
+    signal.throwIfAborted();
     if (nextCtx) {
       if (nextCtx.context) ctx.context = safeObjectMerge(ctx.context, nextCtx.context);
       for (const key of Object.keys(nextCtx)) if (key === "response") setResponse(nextCtx.response);
       else if (key !== "context") ctx[key] = nextCtx[key];
     }
     index++;
-    const middleware = middlewares[index];
+    const isTerminal = index === middlewares.length;
+    const middleware = index < middlewares.length ? middlewares[index] : isTerminal ? terminal : void 0;
+    const middlewareNext = isTerminal && terminalNext ? terminalNext : next;
     if (!middleware) return ctx;
     let result;
     try {
-      result = await middleware({
+      const pending = middleware({
         ...ctx,
-        next
+        next: middlewareNext
       });
+      if (nextPromise && pending === nextPromise) {
+        nextPromise = void 0;
+        await pending;
+        if (signal.aborted) throw signal.reason;
+        return ctx;
+      } else if (!isPromise(pending)) {
+        result = pending;
+        signal.throwIfAborted();
+      } else result = await waitForReason(pending, signal, disposeAbandonedResult, disposeAbandonedResult);
     } catch (err) {
-      if (isSpecialResponse(err)) {
+      reconcileCtxResponse();
+      if (signal.aborted) {
+        if (result !== void 0) disposeAbandonedResult(result);
+        if (err !== signal.reason) disposeAbandonedResult(err);
+        throw signal.reason;
+      }
+      if (err instanceof Response) {
         setResponse(err);
         return ctx;
       }
-      await disposeStreamResponse("middleware error");
       throw err;
     }
-    const normalized = handleCtxResult(result);
-    if (normalized) {
-      if (normalized.response !== void 0) setResponse(normalized.response);
-      if (normalized.context) ctx.context = safeObjectMerge(ctx.context, normalized.context);
+    if (isTerminal && terminalNext && !result) throwRouteHandlerError();
+    reconcileCtxResponse();
+    if (result && result !== ctx) {
+      const response = getResponseFromResult(result);
+      if (response !== void 0 && response !== ctx.response) setResponse(response);
+      if (response !== result && result.context && result.context !== ctx.context) ctx.context = safeObjectMerge(ctx.context, result.context);
     }
     return ctx;
-  };
-  await next();
-  return {
-    ctx,
-    response: await getFinalResponse()
-  };
-}
-function handlerToMiddleware(handler, mayDefer = false) {
-  if (mayDefer) return handler;
-  return async (ctx) => {
-    const response = await handler({
-      ...ctx,
-      next: throwIfMayNotDefer
-    });
+  }
+  try {
+    await runNext();
+    const response = ctx.response;
     if (!response) throwRouteHandlerError();
-    return response;
-  };
+    reconcileCtxResponse();
+    if (signal.aborted) throw signal.reason;
+    settled = true;
+    return responseOwnership ? getOwnedResponse(responseOwnership) : response;
+  } catch (err) {
+    settled = true;
+    if (responseOwnership) disposeResponseOwnership(responseOwnership, signal.aborted ? signal.reason : err);
+    throw err;
+  }
 }
 function createStartHandler(cbOrOptions) {
   const handlerOptions = typeof cbOrOptions === "function" ? {} : cbOrOptions;
@@ -1296,16 +1499,25 @@ function createStartHandler(cbOrOptions) {
   const resolveManifestForRequest = finalManifestResolver.resolveCached;
   finalManifestResolver.warmup({ getBaseManifest: () => getBaseManifest() });
   const startRequestResolver = async (request, requestOpts) => {
-    let router = null;
+    const signal = request.signal;
+    let router;
+    let routerPromise;
     let responseOwnsCleanup = false;
     try {
+      signal.throwIfAborted();
       const { url, handledProtocolRelativeURL } = getNormalizedURL(request.url);
       const href = url.pathname + url.search + url.hash;
-      const origin = getOrigin(request);
+      const origin = url.origin;
       if (handledProtocolRelativeURL) return Response.redirect(url, 308);
-      const entries = await getEntries();
-      const hasStartInstance = !!entries.startEntry.startInstance;
-      const startOptions = await entries.startEntry.startInstance?.getOptions() || {};
+      const entries = await waitForReason(getEntries(), signal);
+      const isServerFnRequest = !!SERVER_FN_BASE && url.pathname.startsWith(SERVER_FN_BASE);
+      const startInstance = entries.startEntry.startInstance;
+      let startOptions;
+      if (startInstance) {
+        const pendingStartOptions = startInstance.getOptions();
+        startOptions = isPromise(pendingStartOptions) ? await waitForReason(pendingStartOptions, signal) : pendingStartOptions;
+        signal.throwIfAborted();
+      } else startOptions = {};
       const { hasPluginAdapters, pluginSerializationAdapters } = entries.pluginAdapters;
       const serializationAdapters = [
         ...startOptions.serializationAdapters || [],
@@ -1314,162 +1526,189 @@ function createStartHandler(cbOrOptions) {
       ];
       const requestStartOptions = {
         ...startOptions,
-        requestMiddleware: hasStartInstance ? startOptions.requestMiddleware : [defaultCsrfMiddleware],
+        requestMiddleware: startInstance ? startOptions.requestMiddleware : isServerFnRequest ? [defaultCsrfMiddleware] : void 0,
         serializationAdapters
       };
       const flattenedRequestMiddlewares = requestStartOptions.requestMiddleware ? flattenMiddlewares(requestStartOptions.requestMiddleware) : [];
       const executedRequestMiddlewares = new Set(flattenedRequestMiddlewares);
-      const getRouter = async () => {
-        if (router) return router;
-        router = await entries.routerEntry.getRouter();
-        let isShell = IS_SHELL_ENV;
-        if (IS_PRERENDERING && !isShell) isShell = request.headers.get(HEADERS.TSS_SHELL) === "true";
-        const history = createMemoryHistory({ initialEntries: [href] });
-        router.update({
-          history,
-          isShell,
-          isPrerendering: IS_PRERENDERING,
-          origin: router.options.origin ?? origin,
-          defaultSsr: requestStartOptions.defaultSsr,
-          serializationAdapters: [...requestStartOptions.serializationAdapters, ...router.options.serializationAdapters || []],
-          basepath: ROUTER_BASEPATH
-        });
-        return router;
+      const getRouter = () => {
+        routerPromise ??= (async () => {
+          signal.throwIfAborted();
+          const requestRouter = await waitForReason(entries.routerEntry.getRouter(), signal);
+          let isShell = IS_SHELL_ENV;
+          if (IS_PRERENDERING && !isShell) isShell = request.headers.get(HEADERS.TSS_SHELL) === "true";
+          const history = createServerHistory(href);
+          requestRouter.update({
+            history,
+            isShell,
+            isPrerendering: IS_PRERENDERING,
+            origin: requestRouter.options.origin ?? origin,
+            defaultSsr: requestStartOptions.defaultSsr,
+            serializationAdapters: [...requestStartOptions.serializationAdapters, ...requestRouter.options.serializationAdapters || []],
+            basepath: ROUTER_BASEPATH
+          });
+          router = requestRouter;
+          return requestRouter;
+        })();
+        return routerPromise;
       };
-      if (SERVER_FN_BASE && url.pathname.startsWith(SERVER_FN_BASE)) {
+      const handlerType = isServerFnRequest ? "serverFn" : "router";
+      const startContext = {
+        getRouter,
+        startOptions: requestStartOptions,
+        request,
+        executedRequestMiddlewares,
+        handlerType
+      };
+      let terminal;
+      if (isServerFnRequest) {
         if (false) ;
         const serverFnId = url.pathname.slice(SERVER_FN_BASE.length).split("/")[0];
         if (!serverFnId) throw new Error("Invalid server action param for serverFnId");
-        const serverFnHandler = async ({ context }) => {
-          return runWithStartContext({
-            getRouter,
-            startOptions: requestStartOptions,
-            contextAfterGlobalMiddlewares: context,
-            request,
-            executedRequestMiddlewares,
-            handlerType: "serverFn"
-          }, () => handleServerAction({
-            request,
-            context: requestOpts?.context,
-            serverFnId
-          }));
-        };
-        const { response: middlewareResponse2 } = await executeMiddleware([...flattenedRequestMiddlewares.map((d) => d.options.server), serverFnHandler], {
+        terminal = ({ context }) => runWithStartContext({
+          ...startContext,
+          contextAfterGlobalMiddlewares: context
+        }, () => handleServerAction({
           request,
-          pathname: url.pathname,
-          handlerType: "serverFn",
-          context: createNullProtoObject(requestOpts?.context)
-        });
-        const result = await handleRedirectResponse(middlewareResponse2, request, getRouter);
-        responseOwnsCleanup = result.serverSsrCleanup === "stream";
-        return result.response;
-      }
-      const executeRouter = async (serverContext, matchedRoutes) => {
-        const acceptParts = (request.headers.get("Accept") || "*/*").split(",");
-        if (!["*/*", "text/html"].some((mimeType) => acceptParts.some((part) => part.trim().startsWith(mimeType)))) return normalizeSsrResponse(Response.json({ error: "Only HTML requests are supported here" }, { status: 500 }));
-        const manifest2 = await resolveManifestForRequest({
-          request,
-          requestInlineCss: requestOpts?.inlineCss,
-          getBaseManifest: () => getBaseManifest(matchedRoutes)
-        });
-        const earlyHints = createEarlyHintsForRequest({
-          onEarlyHints: requestOpts?.onEarlyHints,
-          responseLinkHeader: requestOpts?.responseLinkHeader
-        });
-        earlyHints?.collectStatic({
-          manifest: manifest2,
-          matchedRoutes
-        });
-        const routerInstance = await getRouter();
-        attachRouterServerSsrUtils({
-          router: routerInstance,
-          manifest: manifest2,
-          getRequestAssets: () => getStartContext({ throwIfNotFound: false })?.requestAssets
-        });
-        routerInstance.update({ additionalContext: { serverContext } });
-        await routerInstance.load();
-        if (routerInstance.state.redirect) return normalizeSsrResponse(routerInstance.state.redirect);
-        earlyHints?.collectDynamic(routerInstance.stores.matches.get());
-        const ctx = getStartContext({ throwIfNotFound: false });
-        await routerInstance.serverSsr.dehydrate({ requestAssets: ctx?.requestAssets });
-        const responseHeaders = getStartResponseHeaders({ router: routerInstance });
-        earlyHints?.appendResponseHeaders(responseHeaders);
-        return normalizeSsrResponse(await cb({
-          request,
-          router: routerInstance,
-          responseHeaders
+          context: requestOpts?.context,
+          serverFnId
         }));
-      };
-      const requestHandlerMiddleware = async ({ context }) => {
-        return runWithStartContext({
+      } else {
+        const executeRouter = async (serverContext, matchedRoutes) => {
+          if (!/(^|,)\s*(\*\/\*|text\/html)/.test(request.headers.get("Accept") || "*/*")) return normalizeSsrResponse(Response.json({ error: "Only HTML requests are supported here" }, { status: 406 }));
+          const manifest2 = await waitForReason(resolveManifestForRequest({
+            request,
+            requestInlineCss: requestOpts?.inlineCss,
+            getBaseManifest: () => getBaseManifest(matchedRoutes)
+          }), signal);
+          const earlyHints = createEarlyHintsForRequest({
+            onEarlyHints: requestOpts?.onEarlyHints,
+            responseLinkHeader: requestOpts?.responseLinkHeader
+          });
+          earlyHints?.collectStatic({
+            manifest: manifest2,
+            matchedRoutes
+          });
+          const routerInstance = await getRouter();
+          attachRouterServerSsrUtils({
+            router: routerInstance,
+            manifest: manifest2,
+            getRequestAssets: () => getStartContext({ throwIfNotFound: false })?.requestAssets
+          });
+          routerInstance.options.additionalContext = { serverContext };
+          await routerInstance.load({ _signal: signal });
+          signal.throwIfAborted();
+          if (routerInstance._serverResult?.type === "redirect") return normalizeSsrResponse(routerInstance._serverResult.redirect);
+          earlyHints?.collectDynamic(_getRenderedMatches(routerInstance.stores.matches.get()));
+          const ctx = getStartContext({ throwIfNotFound: false });
+          await routerInstance.serverSsr.dehydrate({
+            requestAssets: ctx?.requestAssets,
+            signal
+          });
+          signal.throwIfAborted();
+          const responseHeaders = getStartResponseHeaders({ router: routerInstance });
+          earlyHints?.appendResponseHeaders(responseHeaders);
+          signal.throwIfAborted();
+          const disposeLate = createLateResponseDisposer(signal);
+          return normalizeSsrResponse(await waitForReason(cb({
+            request,
+            router: routerInstance,
+            responseHeaders
+          }), signal, disposeLate, disposeLate));
+        };
+        terminal = ({ context }) => runWithStartContext({
+          ...startContext,
+          contextAfterGlobalMiddlewares: context
+        }, () => handleServerRoutes({
           getRouter,
-          startOptions: requestStartOptions,
-          contextAfterGlobalMiddlewares: context,
           request,
-          executedRequestMiddlewares,
-          handlerType: "router"
-        }, async () => {
-          try {
-            return await handleServerRoutes({
-              getRouter,
-              request,
-              url,
-              executeRouter,
-              context,
-              executedRequestMiddlewares
-            });
-          } catch (err) {
-            if (err instanceof Response) return err;
-            throw err;
-          }
-        });
-      };
-      const { response: middlewareResponse } = await executeMiddleware([...flattenedRequestMiddlewares.map((d) => d.options.server), requestHandlerMiddleware], {
+          url,
+          executeRouter,
+          context,
+          executedRequestMiddlewares
+        }));
+      }
+      const middlewareResponse = await executeMiddleware(flattenedRequestMiddlewares.map((d) => d.options.server), terminal, {
         request,
         pathname: url.pathname,
-        handlerType: "router",
+        handlerType,
         context: createNullProtoObject(requestOpts?.context)
-      });
-      const response = await handleRedirectResponse(middlewareResponse, request, getRouter);
-      responseOwnsCleanup = response.serverSsrCleanup === "stream";
-      return response.response;
+      }, signal);
+      let result;
+      try {
+        result = await handleRedirectResponse(middlewareResponse, getRouter, signal, isServerFnRequest && request.headers.get("x-tsr-serverFn") === "true");
+        if (request.method === "HEAD") result = stripSsrResponseBody(result, "HEAD body stripped");
+      } catch (error) {
+        disposeResponseResult(middlewareResponse, signal.aborted ? signal.reason : error);
+        throw error;
+      }
+      bindSsrResponseToRequest(router, result, signal);
+      signal.throwIfAborted();
+      responseOwnsCleanup = result.serverSsrCleanup === "stream";
+      return result.response;
     } finally {
       if (router?.serverSsr && !responseOwnsCleanup) router.serverSsr.cleanup();
-      router = null;
     }
   };
   return requestHandler(startRequestResolver);
 }
-async function handleRedirectResponse(response, request, getRouter) {
+var relativeRedirectProtocols = /* @__PURE__ */ new Set();
+async function handleRedirectResponse(response, getRouter, signal, serializeRedirect) {
+  signal.throwIfAborted();
   const ssrResponse = normalizeSsrResponse(response);
-  if (!isRedirect(ssrResponse.response)) return ssrResponse;
-  if (isResolvedRedirect(ssrResponse.response)) {
-    if (request.headers.get("x-tsr-serverFn") === "true") return replaceSsrResponse(ssrResponse, Response.json({
-      ...ssrResponse.response.options,
-      isSerializedRedirect: true
-    }, { headers: ssrResponse.response.headers }), "redirect response replaced");
-    return ssrResponse;
-  }
-  const opts = ssrResponse.response.options;
-  if (opts.to && typeof opts.to === "string" && !opts.to.startsWith("/")) throw new Error(`Server side redirects must use absolute paths via the 'href' or 'to' options. The redirect() method's "to" property accepts an internal path only. Use the "href" property to provide an external URL. Received: ${JSON.stringify(opts)}`);
-  if ([
+  const redirect = ssrResponse.response;
+  if (!isRedirect(redirect)) return ssrResponse;
+  const opts = redirect.options;
+  const href = redirect.headers.get("Location") || opts.href;
+  if (!href && opts.to && typeof opts.to === "string" && !opts.to.startsWith("/")) throw new Error(`Server side redirects must use absolute paths via the 'href' or 'to' options. The redirect() method's "to" property accepts an internal path only. Use the "href" property to provide an external URL. Received: ${JSON.stringify(opts)}`);
+  if (!href && [
     "params",
     "search",
     "hash"
   ].some((d) => typeof opts[d] === "function")) throw new Error(`Server side redirects must use static search, params, and hash values and do not support functional values. Received functional values for: ${Object.keys(opts).filter((d) => typeof opts[d] === "function").map((d) => `"${d}"`).join(", ")}`);
-  const redirect = (await getRouter()).resolveRedirect(ssrResponse.response);
-  if (request.headers.get("x-tsr-serverFn") === "true") return replaceSsrResponse(ssrResponse, Response.json({
-    ...ssrResponse.response.options,
-    isSerializedRedirect: true
-  }, { headers: ssrResponse.response.headers }), "redirect response replaced");
-  return replaceSsrResponse(ssrResponse, redirect, "redirect response replaced");
+  signal.throwIfAborted();
+  if (href && !isDangerousProtocol(href, relativeRedirectProtocols)) {
+    opts.href = href;
+    redirect.headers.set("Location", href);
+  } else {
+    const router = await getRouter();
+    signal.throwIfAborted();
+    router.resolveRedirect(redirect);
+  }
+  if (serializeRedirect) {
+    const redirectOptions = { ...opts };
+    delete redirectOptions.headers;
+    const responseHeaders = new Headers(redirect.headers);
+    responseHeaders.set("content-type", "application/json");
+    return replaceSsrResponse(ssrResponse, Response.json({
+      ...redirectOptions,
+      isSerializedRedirect: true
+    }, { headers: responseHeaders }), "redirect response replaced");
+  }
+  return ssrResponse;
+}
+function withParsedParams(handler, matchedRoutes) {
+  if (!matchedRoutes.some((route) => route.options.params?.parse ?? route.options.parseParams)) return handler;
+  return (ctx) => {
+    const params = Object.assign(/* @__PURE__ */ Object.create(null), ctx.params);
+    for (const route of matchedRoutes) {
+      const parse = route.options.params?.parse ?? route.options.parseParams;
+      if (parse) Object.assign(params, parse(params));
+    }
+    return handler({
+      ...ctx,
+      params
+    });
+  };
 }
 async function handleServerRoutes({ getRouter, request, url, executeRouter, context, executedRequestMiddlewares }) {
   const router = await getRouter();
   const pathname = executeRewriteInput(router.rewrite, url).pathname;
-  const { matchedRoutes, foundRoute, routeParams } = router.getMatchedRoutes(pathname);
-  const isExactMatch = foundRoute && routeParams["**"] === void 0;
+  const [matchedRoutes, rawParams, foundRoute] = router.getMatchedRoutes(pathname);
+  const isExactMatch = foundRoute && rawParams["**"] === void 0;
   const routeMiddlewares = [];
+  let terminalHandler = (ctx) => executeRouter(ctx.context, matchedRoutes);
+  let terminalNext;
   for (const route of matchedRoutes) {
     const serverMiddleware = route.options.server?.middleware;
     if (serverMiddleware) {
@@ -1478,37 +1717,35 @@ async function handleServerRoutes({ getRouter, request, url, executeRouter, cont
     }
   }
   const server2 = foundRoute?.options.server;
-  let isHeadFallback = false;
   if (server2?.handlers && isExactMatch) {
     const handlers = typeof server2.handlers === "function" ? server2.handlers({ createHandlers: (d) => d }) : server2.handlers;
     const requestMethod = request.method.toUpperCase();
     const handler = requestMethod === "HEAD" ? handlers["HEAD"] ?? handlers["GET"] ?? handlers["ANY"] : handlers[requestMethod] ?? handlers["ANY"];
-    isHeadFallback = requestMethod === "HEAD" && handler !== void 0 && !handlers["HEAD"];
     if (handler) {
       const mayDefer = !!foundRoute.options.component;
-      if (typeof handler === "function") routeMiddlewares.push(handlerToMiddleware(handler, mayDefer));
-      else {
+      if (typeof handler !== "function") {
         if (handler.middleware?.length) {
           const handlerMiddlewares = flattenMiddlewares(handler.middleware);
           for (const m of handlerMiddlewares) routeMiddlewares.push(m.options.server);
         }
-        if (handler.handler) routeMiddlewares.push(handlerToMiddleware(handler.handler, mayDefer));
+      }
+      const routeHandler = typeof handler === "function" ? handler : handler.handler;
+      if (routeHandler) {
+        const parsedHandler = withParsedParams(routeHandler, matchedRoutes);
+        if (!mayDefer) {
+          terminalHandler = parsedHandler;
+          terminalNext = throwIfMayNotDefer;
+        } else routeMiddlewares.push(parsedHandler);
       }
     }
   }
-  routeMiddlewares.push(((ctx2) => executeRouter(ctx2.context, matchedRoutes)));
-  const { ctx, response } = await executeMiddleware(routeMiddlewares, {
+  return normalizeSsrResponse(await executeMiddleware(routeMiddlewares, terminalHandler, {
     request,
     context,
-    params: routeParams,
+    params: rawParams,
     pathname,
     handlerType: "router"
-  });
-  if (isHeadFallback) {
-    if (!ctx.response) throwRouteHandlerError();
-    return stripSsrResponseBody(await handleRedirectResponse(response, request, getRouter), "HEAD body stripped");
-  }
-  return normalizeSsrResponse(response);
+  }, request.signal, terminalNext));
 }
 var fetch = createStartHandler(defaultStreamHandler);
 function createServerEntry(entry) {

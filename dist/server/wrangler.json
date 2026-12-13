@@ -1,0 +1,26 @@
+{
+  "compatibility_date": "2025-09-24",
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "portofolio",
+  "account_id": "733bc98470946e874098d17010193741",
+  "compatibility_flags": [
+    "nodejs_compat"
+  ],
+  "workers_dev": false,
+  "preview_urls": false,
+  "main": "index.mjs",
+  "assets": {
+    "binding": "ASSETS",
+    "directory": "..\\client"
+  },
+  "no_bundle": true,
+  "rules": [
+    {
+      "type": "ESModule",
+      "globs": [
+        "**/*.mjs",
+        "**/*.js"
+      ]
+    }
+  ]
+}

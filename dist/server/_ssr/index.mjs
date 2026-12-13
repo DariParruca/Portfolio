@@ -20,6 +20,42 @@ function consumeLastCapturedError() {
   lastCapturedError = void 0;
   return error;
 }
+const DOCUMENT_CSP_HEADER = "Content-Security-Policy";
+function buildDocumentCsp(nonce) {
+  if (typeof nonce !== "string" || nonce.length !== 32 || !/^[0-9a-f]{32}$/i.test(nonce)) {
+    throw new Error("Invalid document nonce.");
+  }
+  return [
+    "default-src 'self'",
+    `script-src 'nonce-${nonce}' 'strict-dynamic' 'self' https://challenges.cloudflare.com`,
+    "script-src-attr 'none'",
+    // Keep the existing animation and component styles working during script hardening.
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com",
+    // The celestial gate SVG contains embedded PNG images.
+    "img-src 'self' data: https://cdn.simpleicons.org",
+    "connect-src 'self' https://challenges.cloudflare.com",
+    "media-src 'self'",
+    "object-src 'self'",
+    "frame-src 'self' https://challenges.cloudflare.com",
+    "worker-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'"
+  ].join("; ");
+}
+function buildStaticErrorCsp() {
+  return [
+    "default-src 'none'",
+    "script-src 'none'",
+    "script-src-attr 'none'",
+    "style-src 'unsafe-inline'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'"
+  ].join("; ");
+}
 function renderErrorPage() {
   return `<!doctype html>
 <html lang="en">
@@ -43,7 +79,7 @@ function renderErrorPage() {
       <h1>This page didn't load</h1>
       <p>Something went wrong on our end. You can try refreshing or head back home.</p>
       <div class="actions">
-        <button class="primary" onclick="location.reload()">Try again</button>
+        <a class="primary" href="">Try again</a>
         <a class="secondary" href="/">Go home</a>
       </div>
     </div>
@@ -53,7 +89,7 @@ function renderErrorPage() {
 let serverEntryPromise;
 async function getServerEntry() {
   if (!serverEntryPromise) {
-    serverEntryPromise = import("./assets/server-CwsnvKuF.js").then((n) => n.s).then(
+    serverEntryPromise = import("./server-CG2mht9k.mjs").then((n) => n.s).then(
       (m) => m.default ?? m
     );
   }
@@ -62,7 +98,26 @@ async function getServerEntry() {
 function brandedErrorResponse() {
   return new Response(renderErrorPage(), {
     status: 500,
-    headers: { "content-type": "text/html; charset=utf-8" }
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      [DOCUMENT_CSP_HEADER]: buildStaticErrorCsp()
+    }
+  });
+}
+function withDocumentSecurityHeaders(response) {
+  const mediaType = (response.headers.get("content-type") ?? "").split(";", 1)[0].trim().toLowerCase();
+  if (mediaType !== "text/html") return response;
+  const headers = new Headers(response.headers);
+  headers.append("Content-Security-Policy", "frame-ancestors 'none'; base-uri 'self'; form-action 'self'");
+  headers.set("X-Frame-Options", "DENY");
+  headers.set("X-Content-Type-Options", "nosniff");
+  headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
   });
 }
 function isCatastrophicSsrErrorBody(body, responseStatus) {
@@ -98,14 +153,17 @@ const server = {
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
-      return await normalizeCatastrophicSsrResponse(response);
+      return withDocumentSecurityHeaders(await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
       console.error(error);
-      return brandedErrorResponse();
+      return withDocumentSecurityHeaders(brandedErrorResponse());
     }
   }
 };
 export {
+  DOCUMENT_CSP_HEADER as D,
+  buildStaticErrorCsp as a,
+  buildDocumentCsp as b,
   server as default,
   renderErrorPage as r
 };
