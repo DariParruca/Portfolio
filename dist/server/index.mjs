@@ -46,6 +46,27 @@ const assets = {
     "size": 431772,
     "path": "../client/door-05-celestial-gate.html"
   },
+  "/assets/styles-06KE3Xqx.css": {
+    "type": "text/css; charset=utf-8",
+    "etag": '"1530a-40FOPHV0isLTGPRJFu72jCD99/Q"',
+    "mtime": "2026-12-13T21:07:49.858Z",
+    "size": 86794,
+    "path": "../client/assets/styles-06KE3Xqx.css"
+  },
+  "/assets/index-D_VXhPHX.js": {
+    "type": "text/javascript; charset=utf-8",
+    "etag": '"61c76-lEFWNqsGHZREIbeWWLD546NQ6Ts"',
+    "mtime": "2026-12-13T21:07:49.858Z",
+    "size": 400502,
+    "path": "../client/assets/index-D_VXhPHX.js"
+  },
+  "/assets/index-BpFqFaDG.js": {
+    "type": "text/javascript; charset=utf-8",
+    "etag": '"54665-apL7KTPU7hsa7mtJN8TtGNSQBgY"',
+    "mtime": "2026-12-13T21:07:49.860Z",
+    "size": 345701,
+    "path": "../client/assets/index-BpFqFaDG.js"
+  },
   "/Reports/mobile-banking-application-report.pdf": {
     "type": "application/pdf",
     "etag": '"6b89e-BptkHy7LuX9ohVo8MywswGkzm1Y"',
@@ -59,20 +80,6 @@ const assets = {
     "mtime": "2026-07-08T00:10:03.058Z",
     "size": 78736,
     "path": "../client/Reports/webapp-security-pta.pdf"
-  },
-  "/assets/styles-06KE3Xqx.css": {
-    "type": "text/css; charset=utf-8",
-    "etag": '"1530a-40FOPHV0isLTGPRJFu72jCD99/Q"',
-    "mtime": "2026-12-13T20:56:22.679Z",
-    "size": 86794,
-    "path": "../client/assets/styles-06KE3Xqx.css"
-  },
-  "/assets/index-BpFqFaDG.js": {
-    "type": "text/javascript; charset=utf-8",
-    "etag": '"54665-apL7KTPU7hsa7mtJN8TtGNSQBgY"',
-    "mtime": "2026-12-13T20:56:22.679Z",
-    "size": 345701,
-    "path": "../client/assets/index-BpFqFaDG.js"
   },
   "/Dari_Parruca_CV.pdf": {
     "type": "application/pdf",
@@ -88,13 +95,6 @@ const assets = {
     "size": 1002702,
     "path": "../client/Reports/LAB4B_Parruca_Bila.pdf"
   },
-  "/assets/index-D_VXhPHX.js": {
-    "type": "text/javascript; charset=utf-8",
-    "etag": '"61c76-lEFWNqsGHZREIbeWWLD546NQ6Ts"',
-    "mtime": "2026-12-13T20:56:22.679Z",
-    "size": 400502,
-    "path": "../client/assets/index-D_VXhPHX.js"
-  },
   "/Reports/LAB4A_Parruca_Bila.pdf": {
     "type": "application/pdf",
     "etag": '"10dcee-osBMs6IysiwbNbXo9BdvNTUWeKs"',
@@ -102,19 +102,19 @@ const assets = {
     "size": 1105134,
     "path": "../client/Reports/LAB4A_Parruca_Bila.pdf"
   },
-  "/Reports/secure-networks-basic-lan-switch-sec.pdf": {
-    "type": "application/pdf",
-    "etag": '"16183f-bUg3RXCsA6XFYQdAowtt5NPH6lY"',
-    "mtime": "2026-07-08T00:43:36.175Z",
-    "size": 1447999,
-    "path": "../client/Reports/secure-networks-basic-lan-switch-sec.pdf"
-  },
   "/choir.mp3": {
     "type": "audio/mpeg",
     "etag": '"1ad634-lfkCeZQs10WNwvZcMoRjsvxtjN4"',
     "mtime": "2026-06-13T11:38:21.282Z",
     "size": 1758772,
     "path": "../client/choir.mp3"
+  },
+  "/Reports/secure-networks-basic-lan-switch-sec.pdf": {
+    "type": "application/pdf",
+    "etag": '"16183f-bUg3RXCsA6XFYQdAowtt5NPH6lY"',
+    "mtime": "2026-07-08T00:43:36.175Z",
+    "size": 1447999,
+    "path": "../client/Reports/secure-networks-basic-lan-switch-sec.pdf"
   },
   "/Reports/network-segmentation.pdf": {
     "type": "application/pdf",
